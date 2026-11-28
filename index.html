@@ -28,6 +28,7 @@ input[type=text],select{width:100%;font:inherit;padding:10px 12px;border-radius:
 .row{display:flex;gap:8px;flex-wrap:wrap}.row.eq>*{flex:1}
 input[type=color]{width:100%;height:42px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)}
 video.out{width:100%;border-radius:16px;margin-top:10px}
+img.out{width:100%;border-radius:16px;margin-top:10px;background:#000}
 #msg{font-size:13px;color:var(--mu);margin-top:8px}
 </style>
 </head>
@@ -74,12 +75,15 @@ video.out{width:100%;border-radius:16px;margin-top:10px}
       <select id="fl"><option value="none">بدون</option><option value="grayscale(1)">أبيض وأسود</option><option value="saturate(1.6) contrast(1.1)">حيوي</option><option value="sepia(.6)">دافئ</option><option value="hue-rotate(90deg)">ألوان مقلوبة</option></select></div>
     <div><label><span>الخلفية</span></label><input type="color" id="bg" value="#000000"></div>
   </div>
+  <label><span>نوع التصدير</span></label>
+  <select id="fmt"><option value="webp">ستيكر واتساب (WebP متحرك، بدون صوت)</option><option value="mp4">فيديو MP4 (بصوت)</option></select>
   <label style="justify-content:flex-start;gap:8px;color:var(--tx)"><input type="checkbox" id="au" checked> الاحتفاظ بالصوت في التصدير</label>
 </div>
 
 <button style="width:100%;font-size:16px;padding:14px" id="ex">🚀 تصدير الستيكر</button>
 <div class="card" id="res" hidden style="margin-top:12px">
   <video class="out" id="o" controls playsinline loop></video>
+  <img class="out" id="ow" hidden>
   <button style="width:100%;margin-top:10px" id="sh">📤 مشاركة (واتساب وغيره)</button>
 </div>
 
@@ -144,17 +148,18 @@ c.onpointerup=c.onpointercancel=()=>{drag=null};
 
 $('ex').onclick=async()=>{
  if(!v.src||rec)return;
+ if($('fmt').value==='webp')return exportSticker();
  setEdit(false);rec=true;$('ex').textContent='⏳ جاري التسجيل... متقفلش الصفحة';
  const fps=+$('fps').value,speed=+$('sp').value;
  const canManual=!!(v.requestVideoFrameCallback&&window.CanvasCaptureMediaStreamTrack&&'requestFrame' in CanvasCaptureMediaStreamTrack.prototype);
  const st=c.captureStream(canManual?0:fps),track=st.getVideoTracks()[0];
  if($('au').checked){try{(v.captureStream?v.captureStream():v.mozCaptureStream()).getAudioTracks().forEach(t=>st.addTrack(t))}catch(_){}}
- mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+ mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
  const vb=N>=1080?18e6:N>=720?12e6:7e6;
  const mr=new MediaRecorder(st,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:vb,audioBitsPerSecond:192000}),ch=[];
  mr.ondataavailable=e=>e.data.size&&ch.push(e.data);
- mr.onstop=()=>{rec=false;v.pause();blob=new Blob(ch,{type:mime||'video/webm'});$('o').src=URL.createObjectURL(blob);$('res').hidden=false;
-  $('ex').textContent='🚀 تصدير الستيكر';$('msg').textContent=`تم التصدير: ${N}×${N} · ${(blob.size/1048576).toFixed(2)}MB. (تقليل الحجم لـ 500KB هيتم في نسخة التطبيق)`;$('res').scrollIntoView({behavior:'smooth'})};
+ mr.onstop=()=>{rec=false;v.pause();blob=new Blob(ch,{type:mime||'video/webm'});$('o').src=URL.createObjectURL(blob);$('o').hidden=false;$('ow').hidden=true;$('res').hidden=false;
+  $('ex').textContent='🚀 تصدير الستيكر';$('msg').textContent=`تم التصدير: ${N}×${N} · ${(blob.size/1048576).toFixed(2)}MB. ${mime.includes('webm')?'⚠️ جهازك طلّع WebM وواتساب مبيقبلوش، استخدم ستيكر WebP':''}`;$('res').scrollIntoView({behavior:'smooth'})};
  v.currentTime=+$('s').value;await new Promise(r=>{v.onseeked=r;setTimeout(r,400)});
  v.playbackRate=speed;v.muted=!$('au').checked;
  if(canManual){let last=-1;const cb=(n,m)=>{if(!rec)return;
@@ -163,8 +168,41 @@ $('ex').onclick=async()=>{
  mr.start();await v.play();
  const end=+$('e').value,iv=setInterval(()=>{if(v.currentTime>=end||v.ended){clearInterval(iv);mr.stop()}},30);
 };
+
+const U=a=>Uint8Array.from(a),u32=n=>[n&255,n>>8&255,n>>16&255,n>>>24&255],u24=n=>[n&255,n>>8&255,n>>16&255],tg=s=>U([...s].map(ch=>ch.charCodeAt(0)));
+const cat=a=>{const o=new Uint8Array(a.reduce((t,x)=>t+x.length,0));let p=0;a.forEach(x=>{o.set(x,p);p+=x.length});return o};
+const ck=(t,d)=>cat([tg(t),U(u32(d.length)),d,d.length&1?U([0]):new Uint8Array(0)]);
+function frameChunks(b){const dv=new DataView(b.buffer,b.byteOffset,b.length);let p=12,o=[];
+ while(p+8<=b.length){const t=String.fromCharCode(...b.subarray(p,p+4)),s=dv.getUint32(p+4,true),e=p+8+s+(s&1);if(t!=='VP8X')o.push(b.subarray(p,e));p=e}return cat(o)}
+function muxAnim(frames,w,h,ms){
+ const body=cat([tg('WEBP'),ck('VP8X',U([0x12,0,0,0,...u24(w-1),...u24(h-1)])),ck('ANIM',U([0,0,0,0,0,0])),
+  ...frames.map(f=>ck('ANMF',cat([U([0,0,0,0,0,0,...u24(w-1),...u24(h-1),...u24(ms),0]),frameChunks(f)])))]);
+ return cat([tg('RIFF'),U(u32(body.length)),body])}
+async function exportSticker(){
+ rec=true;setEdit(false);N=c.width=c.height=512;
+ const btn=$('ex'),LIM=480*1024,sp=+$('sp').value,st0=+$('s').value,en=+$('e').value;
+ const seek=t=>new Promise(r=>{const h=()=>{v.removeEventListener('seeked',h);r()};v.addEventListener('seeked',h);v.currentTime=Math.min(t,v.duration-.01);setTimeout(r,700)});
+ const enc=q=>new Promise(r=>c.toBlob(b=>b.arrayBuffer().then(a=>r(new Uint8Array(a))),'image/webp',q));
+ try{
+  v.pause();v.muted=true;btn.textContent='⏳ تحليل الحجم...';
+  let fps=Math.min(+$('fps').value,20);const outDur=Math.max(.2,Math.min((en-st0)/sp,10)),Q=[.8,.65,.5,.4,.3,.2],sz={};Q.forEach(k=>sz[k]=0);
+  for(const f of [0,.5,1]){await seek(st0+(en-st0)*f*.98);draw();for(const k of Q)sz[k]+=(await enc(k)).length/3}
+  let q=.2;for(const k of Q){if(sz[k]*fps*outDur<LIM){q=k;break}}
+  if(sz[.2]*fps*outDur>LIM)fps=Math.max(6,Math.floor(LIM/(sz[.2]*outDur)));
+  for(let a=0;a<4;a++){
+   const n=Math.max(1,Math.floor(outDur*fps)),step=sp/fps,fr=[];
+   for(let i=0;i<n;i++){btn.textContent=`⏳ فريم ${i+1}/${n}`;await seek(st0+i*step);draw();fr.push(await enc(q))}
+   const out=muxAnim(fr,512,512,Math.round(1000/fps));
+   if(out.length<=500*1024||a===3){blob=new Blob([out],{type:'image/webp'});mime='image/webp';
+    $('ow').src=URL.createObjectURL(blob);$('ow').hidden=false;$('o').hidden=true;$('res').hidden=false;
+    $('msg').textContent=`ستيكر WebP متحرك · 512×512 · ${n} فريم · ${fps}fps · ${(out.length/1024).toFixed(0)}KB ${out.length>500*1024?'(أكبر من 500KB، قلّل المدة)':'✓ مناسب لواتساب'}`;
+    $('res').scrollIntoView({behavior:'smooth'});break}
+   q=Math.max(.15,q-.15);if(q<=.2)fps=Math.max(6,Math.floor(fps*.75))}
+ }catch(e){$('msg').textContent='فشل التصدير: '+(e.message||e)}
+ finally{rec=false;N=c.width=c.height=+$('q').value;btn.textContent='🚀 تصدير الستيكر'}
+}
 $('sh').onclick=async()=>{
- if(!blob)return;const ext=mime.includes('mp4')?'mp4':'webm',file=new File([blob],'sticker.'+ext,{type:blob.type});
+ if(!blob)return;const ext=mime.includes('webp')?'webp':mime.includes('mp4')?'mp4':'webm',file=new File([blob],'sticker.'+ext,{type:blob.type});
  const C=window.Capacitor;
  if(C&&C.isNativePlatform&&C.isNativePlatform()){
   try{const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(blob)});
