@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Sticker Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f1ff;--card:#fff;--tx:#1b1530;--mu:#6b6486;--ac:#7c4dff;--ac2:#00d4aa;--bd:#e3ddf7;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0b1a;--card:#1a1530;--tx:#f1ecff;--mu:#9b93b8;--bd:#2c2547}}
+:root[data-theme="dark"]{--bg:#0e0b1a;--card:#1a1530;--tx:#f1ecff;--mu:#9b93b8;--bd:#2c2547}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:16px;max-width:520px;margin-inline:auto}
+header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--ac),var(--ac2));display:grid;place-items:center;font-size:24px;box-shadow:0 6px 18px #7c4dff55}
+h1{font-size:20px;margin:0;flex:1}
+button{font:inherit;border:0;border-radius:14px;padding:12px 16px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer;transition:transform .15s,background .2s}
+button:active{transform:scale(.96)}
+.ghost{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.chip{padding:8px 12px;border-radius:999px;font-size:13px;background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
+.chip.on{background:var(--ac2);color:#022;border-color:transparent}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:14px;margin-bottom:12px;animation:in .35s ease both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+canvas{width:100%;aspect-ratio:1;border-radius:16px;background:#000;display:block;user-select:none;-webkit-user-select:none}
+label{display:flex;justify-content:space-between;font-size:13px;color:var(--mu);margin:10px 0 4px}
+input[type=range]{width:100%;accent-color:var(--ac)}
+input[type=text],select{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row.eq>*{flex:1}
+input[type=color]{width:100%;height:42px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)}
+video.out{width:100%;border-radius:16px;margin-top:10px}
+#msg{font-size:13px;color:var(--mu);margin-top:8px}
+</style>
+</head>
+<body>
+<header><div class="logo">✨</div><h1>Sticker Studio</h1><button class="ghost" id="th">🌓</button></header>
+
+<div class="card">
+  <input type="file" id="f" accept="video/*" hidden>
+  <button style="width:100%" onclick="f.click()">📂 اختر فيديو</button>
+  <div id="msg">اختار فيديو للبدء.</div>
+</div>
+
+<div class="card">
+  <canvas id="c" width="720" height="720"></canvas>
+  <video id="v" playsinline hidden></video>
+  <div class="row eq" style="margin-top:10px">
+    <button id="pl">▶ تشغيل</button>
+    <button class="ghost" id="st">⏹ إيقاف</button>
+  </div>
+  <div class="row eq" style="margin-top:8px"><button class="ghost" id="cb">✂️ قص الشاشة</button></div>
+  <div class="row" id="ars" style="margin-top:10px">
+    <button class="chip" data-a="0">حر</button>
+    <button class="chip on" data-a="1">1:1</button>
+    <button class="chip" data-a="0.5625">9:16</button>
+    <button class="chip" data-a="1.7778">16:9</button>
+    <button class="chip" data-a="0.8">4:5</button>
+  </div>
+  <div id="hint" style="font-size:12px;color:var(--mu);margin-top:8px" hidden>اسحب الصندوق لتحريكه، واسحب أي ركن لتغيير الحجم.</div>
+</div>
+
+<div class="card">
+  <label><span>بداية القص</span><span id="sl">0.0s</span></label><input type="range" id="s" min="0" max="10" step="0.05" value="0">
+  <label><span>نهاية القص</span><span id="el">0.0s</span></label><input type="range" id="e" min="0" max="10" step="0.05" value="10">
+  <label><span>السرعة</span><span id="spl">1x</span></label><input type="range" id="sp" min="0.25" max="3" step="0.25" value="1">
+  <label><span>FPS (الأعلى = أنعم)</span><span id="fl2">30</span></label><input type="range" id="fps" min="10" max="60" step="1" value="30">
+  <label><span>دقة الإخراج</span></label>
+  <select id="q"><option value="512">512 (حجم واتساب)</option><option value="720" selected>720 (جودة عالية)</option><option value="1080">1080 (أعلى جودة)</option></select>
+</div>
+
+<div class="card">
+  <label><span>نص على الستيكر</span></label><input type="text" id="t" placeholder="اكتب بالعربي أو English">
+  <div class="row eq" style="margin-top:10px">
+    <div><label><span>فلتر</span></label>
+      <select id="fl"><option value="none">بدون</option><option value="grayscale(1)">أبيض وأسود</option><option value="saturate(1.6) contrast(1.1)">حيوي</option><option value="sepia(.6)">دافئ</option><option value="hue-rotate(90deg)">ألوان مقلوبة</option></select></div>
+    <div><label><span>الخلفية</span></label><input type="color" id="bg" value="#000000"></div>
+  </div>
+  <label style="justify-content:flex-start;gap:8px;color:var(--tx)"><input type="checkbox" id="au" checked> الاحتفاظ بالصوت في التصدير</label>
+</div>
+
+<button style="width:100%;font-size:16px;padding:14px" id="ex">🚀 تصدير الستيكر</button>
+<div class="card" id="res" hidden style="margin-top:12px">
+  <video class="out" id="o" controls playsinline loop></video>
+  <button style="width:100%;margin-top:10px" id="sh">📤 مشاركة (واتساب وغيره)</button>
+</div>
+
+<script>
+const $=i=>document.getElementById(i),v=$('v'),c=$('c'),x=c.getContext('2d');
+let N=720,rec=false,blob=null,mime='',edit=false,ar=1,cr={x:0,y:0,w:1,h:1},drag=null;
+$('th').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark'};
+const lbl=()=>{$('sl').textContent=(+$('s').value).toFixed(2)+'s';$('el').textContent=(+$('e').value).toFixed(2)+'s';$('spl').textContent=$('sp').value+'x';$('fl2').textContent=$('fps').value};
+['s','e','sp','fps'].forEach(i=>$(i).oninput=()=>{lbl();if(i==='s'&&!rec)v.currentTime=+$('s').value;v.playbackRate=+$('sp').value});
+$('q').onchange=()=>{N=c.width=c.height=+$('q').value};
+function preset(a){ar=a;const vw=v.videoWidth,vh=v.videoHeight;if(!vw)return;
+ if(a){let w,h;if(vw/vh>a){h=1;w=vh*a/vw}else{w=1;h=vw/(a*vh)}cr={x:(1-w)/2,y:(1-h)/2,w,h}}else cr={x:.1,y:.1,w:.8,h:.8}}
+function setEdit(on){edit=on;$('cb').textContent=on?'✓ تم القص':'✂️ قص الشاشة';$('cb').className=on?'':'ghost';$('hint').hidden=!on;c.style.touchAction=on?'none':'auto'}
+$('cb').onclick=()=>setEdit(!edit);
+$('ars').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;[...$('ars').children].forEach(k=>k.classList.remove('on'));b.classList.add('on');preset(+b.dataset.a);setEdit(true)};
+$('f').onchange=e=>{const f=e.target.files[0];if(!f)return;v.src=URL.createObjectURL(f);
+ v.onloadedmetadata=()=>{const d=v.duration;$('s').max=$('e').max=d;$('s').value=0;$('e').value=Math.min(d,10);lbl();v.currentTime=0;preset(1);setEdit(false);
+  $('msg').textContent=`المدة ${d.toFixed(1)} ثانية · الأصل ${v.videoWidth}×${v.videoHeight}. واتساب بيقبل لحد 10 ثواني.`}};
+$('pl').onclick=()=>{v.currentTime=+$('s').value;v.playbackRate=+$('sp').value;v.muted=true;v.play()};
+$('st').onclick=()=>v.pause();
+
+const layout=()=>{const r=Math.min(N/v.videoWidth,N/v.videoHeight),W=v.videoWidth*r,H=v.videoHeight*r;return{ox:(N-W)/2,oy:(N-H)/2,W,H}};
+const boxPx=()=>{const L=layout();return{x:L.ox+cr.x*L.W,y:L.oy+cr.y*L.H,w:cr.w*L.W,h:cr.h*L.H}};
+function draw(){
+ x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.filter='none';
+ x.fillStyle=$('bg').value;x.fillRect(0,0,N,N);
+ const vw=v.videoWidth,vh=v.videoHeight;
+ if(vw){
+  if(edit&&!rec){
+   const L=layout();x.filter=$('fl').value;x.drawImage(v,L.ox,L.oy,L.W,L.H);x.filter='none';
+   const b=boxPx();x.fillStyle='rgba(0,0,0,.6)';x.beginPath();x.rect(0,0,N,N);x.rect(b.x,b.y,b.w,b.h);x.fill('evenodd');
+   x.strokeStyle='#fff';x.lineWidth=N/250;x.strokeRect(b.x,b.y,b.w,b.h);
+   x.globalAlpha=.45;x.lineWidth=N/600;x.beginPath();
+   for(let i=1;i<3;i++){x.moveTo(b.x+b.w*i/3,b.y);x.lineTo(b.x+b.w*i/3,b.y+b.h);x.moveTo(b.x,b.y+b.h*i/3);x.lineTo(b.x+b.w,b.y+b.h*i/3)}
+   x.stroke();x.globalAlpha=1;
+   [[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]].forEach(q=>{x.beginPath();x.arc(q[0],q[1],N/55,0,7);x.fillStyle='#7c4dff';x.fill();x.strokeStyle='#fff';x.lineWidth=N/250;x.stroke()});
+  }else{
+   const sx=cr.x*vw,sy=cr.y*vh,sw=cr.w*vw,sh=cr.h*vh,r=Math.min(N/sw,N/sh),w=sw*r,h=sh*r;
+   x.filter=$('fl').value;x.drawImage(v,sx,sy,sw,sh,(N-w)/2,(N-h)/2,w,h);x.filter='none'}
+ }
+ const t=$('t').value,k=N/512;
+ if(t){x.font=`bold ${54*k}px system-ui,Tahoma,sans-serif`;x.textAlign='center';x.lineJoin='round';x.lineWidth=9*k;x.strokeStyle='#000';x.strokeText(t,N/2,N-34*k,N*.94);x.fillStyle='#fff';x.fillText(t,N/2,N-34*k,N*.94)}
+}
+(function loop(){draw();if(!v.paused&&!rec&&v.currentTime>=+$('e').value)v.currentTime=+$('s').value;requestAnimationFrame(loop)})();
+
+const pt=e=>{const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*N,y:(e.clientY-r.top)/r.height*N}};
+c.onpointerdown=e=>{if(!edit||!v.videoWidth||rec)return;const p=pt(e),b=boxPx(),hr=N*.08;
+ const cs=[[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]];
+ const i=cs.findIndex(q=>Math.hypot(p.x-q[0],p.y-q[1])<hr);
+ if(i>=0){const o=cs[3-i];drag={t:'r',fx:o[0],fy:o[1]}}
+ else if(p.x>b.x&&p.x<b.x+b.w&&p.y>b.y&&p.y<b.y+b.h)drag={t:'m',dx:p.x-b.x,dy:p.y-b.y};
+ else return;
+ c.setPointerCapture(e.pointerId);e.preventDefault()};
+c.onpointermove=e=>{if(!drag)return;const p=pt(e),L=layout();let b=boxPx();
+ if(drag.t==='m'){b.x=Math.min(Math.max(p.x-drag.dx,L.ox),L.ox+L.W-b.w);b.y=Math.min(Math.max(p.y-drag.dy,L.oy),L.oy+L.H-b.h)}
+ else{const sx=p.x>=drag.fx?1:-1,sy=p.y>=drag.fy?1:-1,mw=sx>0?L.ox+L.W-drag.fx:drag.fx-L.ox,mh=sy>0?L.oy+L.H-drag.fy:drag.fy-L.oy;
+  let w=Math.min(Math.abs(p.x-drag.fx),mw),h=Math.min(Math.abs(p.y-drag.fy),mh);
+  if(ar){w=Math.min(Math.max(w,h*ar),mw,mh*ar);w=Math.max(w,N*.08);h=w/ar}else{w=Math.max(w,N*.08);h=Math.max(h,N*.08)}
+  b={x:sx>0?drag.fx:drag.fx-w,y:sy>0?drag.fy:drag.fy-h,w,h}}
+ cr={x:(b.x-L.ox)/L.W,y:(b.y-L.oy)/L.H,w:b.w/L.W,h:b.h/L.H}};
+c.onpointerup=c.onpointercancel=()=>{drag=null};
+
+$('ex').onclick=async()=>{
+ if(!v.src||rec)return;
+ setEdit(false);rec=true;$('ex').textContent='⏳ جاري التسجيل... متقفلش الصفحة';
+ const fps=+$('fps').value,speed=+$('sp').value;
+ const canManual=!!(v.requestVideoFrameCallback&&window.CanvasCaptureMediaStreamTrack&&'requestFrame' in CanvasCaptureMediaStreamTrack.prototype);
+ const st=c.captureStream(canManual?0:fps),track=st.getVideoTracks()[0];
+ if($('au').checked){try{(v.captureStream?v.captureStream():v.mozCaptureStream()).getAudioTracks().forEach(t=>st.addTrack(t))}catch(_){}}
+ mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+ const vb=N>=1080?18e6:N>=720?12e6:7e6;
+ const mr=new MediaRecorder(st,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:vb,audioBitsPerSecond:192000}),ch=[];
+ mr.ondataavailable=e=>e.data.size&&ch.push(e.data);
+ mr.onstop=()=>{rec=false;v.pause();blob=new Blob(ch,{type:mime||'video/webm'});$('o').src=URL.createObjectURL(blob);$('res').hidden=false;
+  $('ex').textContent='🚀 تصدير الستيكر';$('msg').textContent=`تم التصدير: ${N}×${N} · ${(blob.size/1048576).toFixed(2)}MB. (تقليل الحجم لـ 500KB هيتم في نسخة التطبيق)`;$('res').scrollIntoView({behavior:'smooth'})};
+ v.currentTime=+$('s').value;await new Promise(r=>{v.onseeked=r;setTimeout(r,400)});
+ v.playbackRate=speed;v.muted=!$('au').checked;
+ if(canManual){let last=-1;const cb=(n,m)=>{if(!rec)return;
+   if(last<0||(m.mediaTime-last)/speed>=1/fps-0.004){last=m.mediaTime;draw();track.requestFrame()}
+   v.requestVideoFrameCallback(cb)};v.requestVideoFrameCallback(cb)}
+ mr.start();await v.play();
+ const end=+$('e').value,iv=setInterval(()=>{if(v.currentTime>=end||v.ended){clearInterval(iv);mr.stop()}},30);
+};
+$('sh').onclick=async()=>{
+ if(!blob)return;const ext=mime.includes('mp4')?'mp4':'webm',file=new File([blob],'sticker.'+ext,{type:blob.type});
+ const C=window.Capacitor;
+ if(C&&C.isNativePlatform&&C.isNativePlatform()){
+  try{const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(blob)});
+   const w=await C.Plugins.Filesystem.writeFile({path:'sticker.'+ext,data:b64,directory:'CACHE'});
+   await C.Plugins.Share.share({title:'Sticker',files:[w.uri]});return}
+  catch(e){$('msg').textContent='تعذرت المشاركة: '+(e.message||e);return}}
+ try{if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file]});else $('msg').textContent='المشاركة مش مدعومة هنا، اضغط مطولا على الفيديو واحفظه.'}catch(_){}
+};
+lbl();
+</script>
+</body>
+</html>

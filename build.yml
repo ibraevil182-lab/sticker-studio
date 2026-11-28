@@ -1,0 +1,60 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Make app icon
+        run: |
+          pip install pillow
+          mkdir -p assets
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          S=1024
+          img=Image.new('RGB',(S,S)); px=img.load()
+          for y in range(S):
+              for x in range(S):
+                  t=(x+y)/(2*S)
+                  px[x,y]=(int(124-124*t),int(77+135*t),int(255-85*t))
+          d=ImageDraw.Draw(img)
+          d.rounded_rectangle((200,200,824,824),radius=170,fill=(255,255,255))
+          d.polygon([(824,620),(824,824),(620,824)],fill=(214,205,245))
+          d.ellipse((330,330,694,694),fill=(124,77,255))
+          d.polygon([(470,420),(470,604),(620,512)],fill=(255,255,255))
+          d.polygon([(760,120),(776,170),(826,186),(776,202),(760,252),(744,202),(694,186),(744,170)],fill=(255,255,255))
+          img.save('assets/icon-only.png')
+          PY
+      - name: Create Capacitor project
+        run: |
+          npm init -y
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor/assets
+          mkdir -p www && cp index.html www/index.html
+          cat > capacitor.config.json <<'JSON'
+          {"appId":"com.stickerstudio.app","appName":"Sticker Studio","webDir":"www"}
+          JSON
+          npx cap add android
+          npx capacitor-assets generate --android
+          npx cap sync android
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Publish APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Sticker Studio v${{ github.run_number }}
+          files: android/app/build/outputs/apk/debug/app-debug.apk
